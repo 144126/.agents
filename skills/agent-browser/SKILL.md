@@ -25,9 +25,10 @@ Cold start ~4.6 s, warm call ~0.45 s (ab-1440fl, 2026-11-17): keep it warm, keep
 
 `~/i/abx` (github 144126/abx). `abr` = agent-browser in Ed's real Chrome through the "abx bridge" extension: no inspect toggle, no Allow prompt. Every agent-browser command works (`abr open|snapshot|click|screenshot|tab ...`).
 
-- It sees only tabs it opened, their popups (OAuth), and tabs Ed shares with the toolbar button (badge "on"). Its tabs live in an "agent" Chrome window on a hidden virtual sway screen (workspace `abx`, made on first use, gone with the window): full speed, Ed never sees it; handoff/demo bring it to his screen and back. Shared tabs work only while Ed has them in front (headed Chrome stops drawing background tabs: rAF stalls, clicks wait 5 s).
-- `abx bridge not connected`: Chrome isn't open, or the extension isn't loaded. Ed does it once: chrome://extensions > Developer mode > Load unpacked > `~/i/abx/ext`. After editing `ext/`, Ed clicks reload on that card (Chrome also reloads it on restart).
-- Never `abr close` (it closes only agent tabs, but don't anyway). Act only on what Ed asked.
+- Each agent thread gets its own session: its own window, and it sees only its own tabs, their popups, and tabs Ed shares with the toolbar button (badge "on"). `--session <name>` picks another (to resume that one's tabs, or to keep subagents apart); `--profile <email>` picks the Chrome profile (that profile must be open). Always go through `abr`, never `agent-browser --cdp <abx ws>`. Windows and popups live on a hidden virtual sway screen (workspace `abx`); handoff/demo bring yours to Ed's screen and back. Shared tabs work only while Ed has them in front.
+- Through the bridge: `cookies` / `state save` cover the current page only; `cookies clear` is refused (it would sign Ed out everywhere); `download`, `window new` and cross-origin `frame` do not work; `upload` needs an existing file.
+- `abx bridge not connected`: Chrome isn't open, or the extension isn't loaded. Ed does it once per profile: chrome://extensions > Developer mode > Load unpacked > `~/i/abx/ext`. After editing `ext/`, bump its version and reload: `abr open chrome-extension://epdfggjlnlpdjbbppgjogimajkeobdll/agent.html && abr eval 'setTimeout(()=>chrome.runtime.reload(),300)'` (only when no other agent is using abr). Relay edits apply when the relay restarts.
+- Act only on what Ed asked.
 
 Same three verbs on any session (`ab-1440fl` and `abr` switch the view for you; ab-1440fl turns headless→visible→headless and keeps logins):
 
