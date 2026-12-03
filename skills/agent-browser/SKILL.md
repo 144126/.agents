@@ -17,8 +17,10 @@ Cold start ~4.6 s, warm call ~0.45 s (ab-1440fl, 2026-11-17): keep it warm, keep
 - Reuse one wrapper, `--session` and tab for the whole task; never `close` between steps.
 - One call per known chain: `abx do 'open <url>' 'find role button click --name Save' 'look'` (or `ab-1440fl batch --bail ...` outside abx). Split only where the next step depends on what the page shows.
 - Read small: `abx look` first, then `abx grep <words>` or `abx text <sel> 1500`; `snapshot -i -c -s "<css>"`, `snapshot -i --delta` after actions. Never dump whole pages (`get text body`, `get html body`).
-- Wait for the exact thing (`wait <sel>`, `--url`, `--text`, `--fn`, or `abx settle`), never sleeps.
-- Repeated job: once it works, `network har` + plain HTTP, or open with `--capture flow`, `flow save <name>`, then `flow run <name>`.
+- Wait for the exact thing (`wait <sel>`, `--url`, `--text`, `--fn`, `abx wait --idle` or `abx settle`), never sleeps.
+- After an action, ask for the change: `abx click @eN --snap` (also fill/press/open/select/...) prints only the delta instead of a snapshot.
+- Repeated job: once it works, `network har` + plain HTTP, or open with `--capture flow`, `flow save <name>`, then `flow run <name>` (params with `--param k=v`).
+- Big browsing job: run it in a subagent and return only the summary, so snapshots never enter the main thread's context.
 - Independent jobs: parallel `--session`s. Verify writes. Speed claims need ≥3 runs per tool.
 
 ## Real Chrome, handoff, demo, exec (abx)
@@ -28,7 +30,7 @@ Cold start ~4.6 s, warm call ~0.45 s (ab-1440fl, 2026-11-17): keep it warm, keep
 - Each agent thread gets its own session: its own window, and it sees only its own tabs, their popups, and tabs Ed shares with the toolbar button (badge "on"). `--session <name>` picks another (to resume that one's tabs, or to keep subagents apart); `--profile <email>` picks the Chrome profile (that profile must be open). Always go through `abx`, never `agent-browser --cdp <abx ws>`. Windows and popups live on a hidden virtual sway screen (workspace `abx`); handoff/demo bring yours to Ed's screen and back. A shared tab in the background is slow (5 s clicks, no screenshot): run `abx tab keep live` on it, or have Ed keep it in front.
 - Tabs live while the session is used: `abx close` closes its window; after 1 h idle (or if Chrome or the extension restarts) its tabs close and the next call starts on a fresh tab. Logins stay (same profile).
 - Through the bridge: `cookies` / `state save` cover the current page only; `cookies clear` is refused (it would sign Ed out everywhere); `chrome://` URLs are refused; `window new` opens a tab in the session window with Ed's cookies; `data:` pages show as about:blank; `abx download <sel> <path>` waits as long as the file keeps arriving (fails after 60 s with no new data).
-- Fast path (token-cheap, one round trip each): `abx look` (url, title, headings, fields, buttons, dialogs, alerts - about 300 tokens), `abx do '<line>' '<line>' ...` (runs a chain, settles after each step, prints only the final page delta; lines are `open click fill press wait get tab snapshot eval text grep look sleep`), `abx grep <regex>` (compact snapshot matching lines), `abx text [sel] [max]` (readable text, capped), `abx settle` (wait until the DOM is quiet, prints url). `snapshot` now defaults to `-i -c`, prints refs as `@eN`, collapses long option lists, and caps output; `get`/`read`/`console`/`errors` are capped at 12000 chars (`ABX_MAX_OUTPUT` or `--max-output` to change).
+- Fast path (token-cheap, one round trip each): `abx look` (url, title, headings, fields, buttons, dialogs, alerts - about 300 tokens), `abx do '<line>' '<line>' ...` (runs a chain, settles after each step, prints only the final page delta; lines are `open click fill press wait get tab snapshot eval text grep look sleep`), `abx grep <regex>` (compact snapshot matching lines), `abx text [sel] [max]` (readable text, capped), `abx settle` / `abx wait --idle` (wait until the DOM is quiet, prints url), `abx click @eN --snap` (action + settle + only the delta), `abx help` (cheat sheet), `abx notes [site]` (site traps, loaded only when needed), `abx stats` (what calls cost). `snapshot` defaults to `-i -c`, prints refs as `@eN`, collapses long option lists, folds unchanged nav regions, and caps output; `get`/`read`/`console`/`errors` are capped at 12000 chars (`ABX_MAX_OUTPUT` or `--max-output` to change).
 - `abx bridge not connected`: Chrome isn't open, or the extension isn't loaded. Ed does it once per profile: chrome://extensions > Developer mode > Load unpacked > `~/i/abx/ext`. After editing `ext/`, bump its version and reload: `abx open chrome-extension://epdfggjlnlpdjbbppgjogimajkeobdll/agent.html && abx eval 'setTimeout(()=>chrome.runtime.reload(),300)'` (only when no other agent is using abx). Relay edits apply when the relay restarts.
 - Act only on what Ed asked.
 
@@ -74,7 +76,7 @@ Both are signed in to Google natively and Chrome-synced as "gold" (bookmarks, pa
 
 ## Step by step
 
-1. Read-only page, no clicking: `agent-browser read "<url>"` (no Chrome). Done. X thread: `ab-1440fl open "<url>" && ab-1440fl wait "article" && ab-1440fl eval 'Array.from(document.querySelectorAll("article")).map(a=>a.innerText).join("\n---\n").slice(0,12000)'`.
+1. Read-only page, no clicking: `agent-browser read "<url>"` (no Chrome, no session). Done. X thread: `ab-1440fl open "<url>" && ab-1440fl wait "article" && ab-1440fl eval 'Array.from(document.querySelectorAll("article")).map(a=>a.innerText).join("\n---\n").slice(0,12000)'`.
 2. Open: `ab-1440fl batch --bail "open <url>" "wait <key element>" "get url"` (an auth redirect changes the layout).
 3. Video/audio page: at once `ab-1440fl eval 'document.querySelectorAll("video,audio").forEach(m=>{m.pause();m.muted=true;m.volume=0})'`. Repeat after every SPA click (YouTube restarts). Headless still plays on Ed's speakers.
 4. Look: `ab-1440fl snapshot -i`. Long output (dashboards): pipe to `grep`.
